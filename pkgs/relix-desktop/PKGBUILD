@@ -1,0 +1,37 @@
+# Maintainer: RelixOS
+# The RelixOS desktop: MangoWC plus the stack around it, and default user configs
+# (installed to /etc/skel, so every new user gets them).
+pkgname=relix-desktop
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="RelixOS desktop: MangoWC compositor, Waybar, Rofi, Foot and defaults"
+arch=('any')
+url="https://github.com/relixos"
+license=('MIT')
+depends=(
+  # compositor
+  mangowm xorg-xwayland xdg-desktop-portal-wlr xdg-desktop-portal-gtk
+  # shell pieces
+  waybar rofi foot mako swaybg swayidle swaylock polkit-gnome
+  network-manager-applet blueman brightnessctl wireplumber pipewire pipewire-pulse pavucontrol
+  # screenshots & clipboard
+  grim slurp wl-clipboard cliphist wlr-randr libnotify
+  # apps
+  thunar gvfs firefox
+  # look & feel
+  noto-fonts noto-fonts-emoji ttf-jetbrains-mono-nerd papirus-icon-theme adw-gtk-theme nwg-look
+  qt5-wayland qt6-wayland xdg-user-dirs
+)
+optdepends=('bluez-utils: bluetoothctl')
+backup=()
+source=()
+sha256sums=()
+
+package() {
+  local skel="$startdir/skel"
+  find "$skel" -type f -printf '%P\n' | while read -r f; do
+    install -Dm644 "$skel/$f" "$pkgdir/etc/skel/$f"
+  done
+  install -Dm755 "$startdir/bin/relix-screenshot" "$pkgdir/usr/bin/relix-screenshot"
+  install -Dm644 "$startdir/relix-release" "$pkgdir/etc/relix-release"
+}

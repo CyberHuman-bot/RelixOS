@@ -1,0 +1,14 @@
+* { font-family: "JetBrainsMono Nerd Font", "Noto Sans", sans-serif; font-size: 13px; min-height: 0; }
+window#waybar { background: rgba(22, 24, 29, 0.88); color: #d8dee9; border-radius: 10px; border: 1px solid #2a2e37; }
+tooltip { background: #16181d; border: 1px solid #2a2e37; }
+#custom-logo { color: #16181d; background: #5eead4; font-weight: bold; padding: 0 12px; border-radius: 10px 0 0 10px; }
+#workspaces button { color: #7b8394; padding: 0 6px; border-radius: 6px; }
+#workspaces button.active, #workspaces button.focused { color: #16181d; background: #5eead4; }
+#workspaces button.urgent { color: #16181d; background: #f87171; }
+#layout { color: #a78bfa; padding: 0 8px; }
+#window { color: #aab2c0; padding: 0 8px; }
+#clock { font-weight: bold; }
+#tray, #pulseaudio, #network, #backlight, #battery, #custom-power { padding: 0 10px; }
+#battery.warning { color: #fbbf24; }
+#battery.critical { color: #f87171; }
+#custom-power { color: #f87171; }

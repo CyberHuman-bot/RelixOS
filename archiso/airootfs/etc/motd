@@ -1,0 +1,8 @@
+Welcome to RelixOS — Arch Linux with the MangoWC compositor.
+
+  Desktop:  log in on tty1 as "relix" (automatic) and MangoWC starts.
+            Press SUPER+Enter for a terminal, SUPER+D for the launcher.
+  Network:  nmtui, or the network icon in the bar.
+  Install:  "Install RelixOS" in the launcher (graphical, Calamares),
+            or "relix-install" in a terminal (simple, whole-disk).
+

@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+# relix-install — install RelixOS to a whole disk (ext4, GRUB; UEFI or BIOS).
+# For dual-boot, encryption or custom partitions use the graphical installer (relix-installer).
+#
+# Packages come from the Arch mirrors plus the local [relix] repo shipped on the ISO
+# at /opt/relix-repo (which holds relix-desktop). The installed system uses only the
+# official Arch repos afterwards.
+set -euo pipefail
+
+REPO_DIR=/opt/relix-repo
+TARGET=/mnt
+
+bold() { printf '\e[1m%s\e[0m\n' "$*"; }
+die()  { printf '\e[31merror:\e[0m %s\n' "$*" >&2; exit 1; }
+ask()  { local __v; read -rp "$1${2:+ [$2]}: " __v; printf '%s' "${__v:-$2}"; }
+
+[[ $EUID -eq 0 ]] || exec sudo "$0" "$@"
+if [[ -d /sys/firmware/efi ]]; then BOOTMODE=uefi; else BOOTMODE=bios; fi
+[[ -f $REPO_DIR/relix.db ]] || die "local package repo not found at $REPO_DIR"
+ping -c1 -W3 archlinux.org >/dev/null 2>&1 || die "no internet connection (use nmtui or the network icon)"
+
+bold "RelixOS installer"
+echo
+echo "Available disks:"
+lsblk -dpno NAME,SIZE,MODEL,TYPE | awk '$NF=="disk"' | grep -vE '/dev/(loop|sr|zram)' | sed 's/ disk$//'
+echo
+DISK=$(ask "Disk to install to (ALL DATA ON IT WILL BE ERASED)")
+[[ -b $DISK ]] || die "$DISK is not a block device"
+[[ $(lsblk -dno TYPE "$DISK") == disk ]] || die "$DISK is not a whole disk"
+
+HOSTNAME=$(ask "Hostname" "relixos")
+USERNAME=$(ask "Username")
+[[ $USERNAME =~ ^[a-z_][a-z0-9_-]*$ ]] || die "invalid username"
+while :; do
+  read -rsp "Password for $USERNAME (also used for sudo): " PASS1; echo
+  read -rsp "Repeat password: " PASS2; echo
+  [[ -n $PASS1 && $PASS1 == "$PASS2" ]] && break
+  echo "Passwords are empty or do not match, try again."
+done
+TZ_DEFAULT=$(timedatectl show -p Timezone --value 2>/dev/null || echo UTC)
+TIMEZONE=$(ask "Timezone" "$TZ_DEFAULT")
+[[ -f /usr/share/zoneinfo/$TIMEZONE ]] || die "unknown timezone $TIMEZONE"
+LOCALE=$(ask "Locale" "en_US.UTF-8")
+grep -q "^#\?${LOCALE} " /etc/locale.gen || die "unknown locale $LOCALE"
+
+echo
+bold "Summary"
+echo "  disk:     $DISK (will be wiped, $BOOTMODE boot)"
+echo "  hostname: $HOSTNAME"
+echo "  user:     $USERNAME (sudo)"
+echo "  timezone: $TIMEZONE   locale: $LOCALE"
+echo
+CONFIRM=$(ask "Type the disk path again to erase it and install")
+[[ $CONFIRM == "$DISK" ]] || die "confirmation did not match, nothing was changed"
+
+# ── Partition & format ──────────────────────────────────────────────
+bold "Partitioning $DISK"
+umount -R "$TARGET" 2>/dev/null || true
+wipefs -af "$DISK"
+sgdisk -Z "$DISK"
+if [[ $BOOTMODE == uefi ]]; then
+  sgdisk -n1:0:+512M -t1:ef00 -c1:RELIX_EFI -n2:0:0 -t2:8304 -c2:RELIX_ROOT "$DISK"
+else
+  # GPT on BIOS: GRUB needs a tiny BIOS boot partition to embed its core image
+  sgdisk -n1:0:+1M -t1:ef02 -c1:BIOS_BOOT -n2:0:0 -t2:8304 -c2:RELIX_ROOT "$DISK"
+fi
+partprobe "$DISK"; udevadm settle
+mapfile -t PARTS < <(lsblk -lnpo NAME,TYPE "$DISK" | awk '$2=="part"{print $1}')
+FIRST=${PARTS[0]}; ROOT=${PARTS[1]}
+mkfs.ext4 -F -L relixroot "$ROOT"
+mount "$ROOT" "$TARGET"
+if [[ $BOOTMODE == uefi ]]; then
+  mkfs.fat -F32 -n RELIXEFI "$FIRST"
+  mount --mkdir -o umask=0077 "$FIRST" "$TARGET/boot/efi"
+fi
+
+# ── Base system ─────────────────────────────────────────────────────
+bold "Installing packages"
+PCONF=$(mktemp)
+cp /etc/pacman.conf "$PCONF"
+printf '\n[relix]\nSigLevel = Optional TrustAll\nServer = file://%s\n' "$REPO_DIR" >>"$PCONF"
+
+UCODE=()
+grep -q GenuineIntel /proc/cpuinfo && UCODE=(intel-ucode)
+grep -q AuthenticAMD /proc/cpuinfo && UCODE=(amd-ucode)
+
+pacstrap -C "$PCONF" -K "$TARGET" \
+  base linux linux-firmware sof-firmware "${UCODE[@]}" \
+  sudo zsh grml-zsh-config nano networkmanager bluez bluez-utils \
+  grub efibootmgr os-prober \
+  mesa vulkan-radeon vulkan-intel vulkan-nouveau \
+  relix-desktop
+rm -f "$PCONF"
+
+genfstab -U "$TARGET" >>"$TARGET/etc/fstab"
+
+# ── Configure ──────────────────────────────────────────────────────
+bold "Configuring the system"
+arch-chroot "$TARGET" /bin/bash -e <<CHROOT
+ln -sf /usr/share/zoneinfo/$TIMEZONE /etc/localtime
+hwclock --systohc
+sed -i 's/^#\\(${LOCALE} \\)/\\1/' /etc/locale.gen
+locale-gen
+echo "LANG=$LOCALE" > /etc/locale.conf
+echo "$HOSTNAME" > /etc/hostname
+
+useradd -m -G wheel,video,audio,input -s /usr/bin/zsh "$USERNAME"
+echo '%wheel ALL=(ALL:ALL) ALL' > /etc/sudoers.d/10-wheel
+chmod 440 /etc/sudoers.d/10-wheel
+passwd -l root
+
+sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="RelixOS"/; s/^#\\?GRUB_DISABLE_OS_PROBER=.*/GRUB_DISABLE_OS_PROBER=false/' /etc/default/grub
+if [ "$BOOTMODE" = uefi ]; then
+  grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=RelixOS
+  grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable
+else
+  grub-install --target=i386-pc "$DISK"
+fi
+grub-mkconfig -o /boot/grub/grub.cfg
+
+systemctl enable NetworkManager.service bluetooth.service systemd-timesyncd.service
+CHROOT
+printf '%s:%s\n' "$USERNAME" "$PASS1" | arch-chroot "$TARGET" chpasswd
+
+umount -R "$TARGET"
+echo
+bold "RelixOS is installed. Remove the install medium and reboot."
+bold "Log in as $USERNAME on tty1 and MangoWC will start."

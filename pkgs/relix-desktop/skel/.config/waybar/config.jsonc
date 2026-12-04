@@ -1,0 +1,38 @@
+{
+  "layer": "top",
+  "position": "top",
+  "height": 30,
+  "margin-top": 6,
+  "margin-left": 10,
+  "margin-right": 10,
+  "modules-left": ["custom/logo", "mango/workspaces", "mango/layout", "mango/window"],
+  "modules-center": ["clock"],
+  "modules-right": ["tray", "pulseaudio", "network", "backlight", "battery", "custom/power"],
+
+  "custom/logo": { "format": "Relix", "tooltip": false, "on-click": "rofi -show drun" },
+  "mango/workspaces": { "format": "{icon}", "hide-empty": true, "on-click": "activate", "on-click-right": "toggle" },
+  "mango/layout": { "format": "[{}]" },
+  "mango/window": { "format": "{}", "max-length": 60 },
+
+  "clock": { "format": "{:%a %d %b  %H:%M}", "tooltip-format": "<tt>{calendar}</tt>" },
+  "tray": { "spacing": 8 },
+  "pulseaudio": {
+    "format": "{icon} {volume}%", "format-muted": "󰝟 muted",
+    "format-icons": { "default": ["󰕿", "󰖀", "󰕾"] },
+    "on-click": "pavucontrol"
+  },
+  "network": {
+    "format-wifi": "󰖩 {essid}", "format-ethernet": "󰈀 wired", "format-disconnected": "󰖪 offline",
+    "tooltip-format": "{ifname} {ipaddr}", "on-click": "foot -e nmtui"
+  },
+  "backlight": { "format": "󰃠 {percent}%" },
+  "battery": {
+    "format": "{icon} {capacity}%", "format-charging": "󰂄 {capacity}%",
+    "format-icons": ["󰁺", "󰁼", "󰁾", "󰂀", "󰁹"],
+    "states": { "warning": 25, "critical": 10 }
+  },
+  "custom/power": {
+    "format": "⏻", "tooltip": false,
+    "on-click": "sh -c 'case $(printf \"Lock\\nLog out\\nReboot\\nPower off\" | rofi -dmenu -p power) in Lock) swaylock -f -c 16181d;; \"Log out\") mmsg dispatch quit;; Reboot) systemctl reboot;; \"Power off\") systemctl poweroff;; esac'"
+  }
+}

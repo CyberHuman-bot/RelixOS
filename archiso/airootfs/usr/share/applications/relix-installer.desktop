@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Install RelixOS
+Comment=Install RelixOS to this computer
+Exec=relix-installer
+Icon=/etc/calamares/branding/relixos/logo.svg
+Terminal=false
+Categories=System;

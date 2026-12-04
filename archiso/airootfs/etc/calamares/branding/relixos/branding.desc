@@ -1,0 +1,37 @@
+---
+componentName:  relixos
+welcomeStyleCalamares: false
+welcomeExpandingLogo:  true
+windowExpanding:  normal
+windowSize:       960px,600px
+windowPlacement:  center
+sidebar:          widget
+navigation:       widget
+
+strings:
+    productName:         "RelixOS"
+    shortProductName:    "RelixOS"
+    version:             "0.1.0"
+    shortVersion:        "0.1"
+    versionedName:       "RelixOS 0.1"
+    shortVersionedName:  "RelixOS 0.1"
+    bootloaderEntryName: "RelixOS"      # GRUB_DISTRIBUTOR and the EFI boot entry
+    productUrl:          ""
+    supportUrl:          ""
+    knownIssuesUrl:      ""
+    releaseNotesUrl:     ""
+    donateUrl:           ""
+
+images:
+    productLogo:    "logo.svg"
+    productIcon:    "logo.svg"
+    productWelcome: "logo.svg"
+
+slideshow:    "show.qml"
+slideshowAPI: 2
+
+style:
+    SidebarBackground:        "#16181d"
+    SidebarText:              "#d8dee9"
+    SidebarTextCurrent:       "#16181d"
+    SidebarBackgroundCurrent: "#5eead4"
